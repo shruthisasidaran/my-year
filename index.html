@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<!-- An empty door. It holds no goals, photos or notes: it asks for a GitHub key, then loads the pages from a private repository. -->
+<html lang="en"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src https://api.github.com; script-src 'unsafe-inline'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src blob: data:; base-uri 'none'; form-action 'none'">
+<meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>My 2027</title>
+<style id="door">
+:root{color-scheme:light dark}body{margin:0;background:light-dark(#ffd9c7,#240f2c);color:light-dark(#3a1440,#fff0e2);font:17px/1.5 system-ui,sans-serif}
+#connect{max-width:34rem;margin:auto;padding:12vh 20px 40px}#connect h1{font:400 clamp(40px,9vw,64px)/1 Georgia,serif;margin:0 0 16px}
+#connect label{display:block;font-weight:600;margin-top:16px}#connect input{display:block;width:100%;box-sizing:border-box;font:inherit;padding:12px;margin-top:6px;border:1.5px solid;border-radius:6px;background:light-dark(#fffaf3,#3a1b43);color:inherit}
+[hidden]{display:none!important}#connect button{font:inherit;font-weight:600;margin-top:20px;min-height:48px;padding:0 24px;border:0;border-radius:24px;background:light-dark(#b8203c,#ff8d72);color:light-dark(#fff,#2a0d2e);cursor:pointer}#connect a{color:inherit}
+</style></head><body>
+<main id="connect"><h1>My 2027</h1><p id="msg" role="status">Opening…</p>
+<form id="f" hidden><label id="who">GitHub username<input id="o" autocomplete="username" autocapitalize="off" spellcheck="false"></label>
+<label>GitHub key<input id="k" type="password" autocomplete="current-password" required></label>
+<p>The key stays in this browser. <a id="make" href="https://github.com/settings/personal-access-tokens/new?name=My+2027&amp;description=Lets+My+2027+save+into+my-2027&amp;expires_in=366&amp;contents=write" target="_blank" rel="noopener">Make a key on GitHub</a>: under Repository access choose <b>Only select repositories</b>, then <b>my-2027</b>.</p>
+<button>Open my year</button></form></main>
+<script>
+(() => {
+  const REPO = 'my-2027', KEY = 'my-2027-key', el = i => document.getElementById(i);
+  const host = location.hostname.match(/^([\w-]+)\.github\.io$/)?.[1];
+  let me = {}; try { me = JSON.parse(localStorage.getItem(KEY)) || {}; } catch {}
+  const forget = why => { localStorage.removeItem(KEY); if (why) sessionStorage.setItem('why', why); location.reload(); };
+  function ask(text) { el('msg').textContent = text; el('f').hidden = false; el('who').hidden = !!host; el('o').required = !host; el('o').value = me.owner || ''; }
+  el('f').onsubmit = e => { e.preventDefault(); me = { owner: host || el('o').value.trim(), token: el('k').value.trim() }; el('f').hidden = true; open(); };
+  async function open() {
+    el('msg').textContent = 'Opening your year…';
+    const get = async p => {
+      const r = await fetch(`https://api.github.com/repos/${me.owner}/${REPO}/contents/${p}`, { cache: 'no-store', headers: { authorization: 'Bearer ' + me.token, accept: 'application/vnd.github.raw+json' } });
+      if (!r.ok) throw r.status; return r.text();
+    };
+    let page, text;
+    try {
+      page = new DOMParser().parseFromString(await get('index.html'), 'text/html');
+      const own = [...page.querySelectorAll('link[rel=stylesheet],script[src]')].map(n => n.getAttribute('href') || n.getAttribute('src')).filter(u => !/^https?:/.test(u));
+      text = Object.fromEntries(await Promise.all(own.map(async u => [u, await get(u)])));
+    } catch (s) {
+      if (s === 401) return ask('That key is not valid or has expired. Make a new one and paste it here.');
+      if (s === 403 || s === 404) return ask(`That key cannot open ${me.owner}/${REPO}. Check that the key has access to that repository, with Contents set to Read and write.`);
+      el('msg').textContent = 'GitHub could not be reached. Check your connection, then reload this page.'; return;
+    }
+    localStorage.setItem(KEY, JSON.stringify(me));
+    let done; window.HOST = { ...me, repo: REPO, booted: new Promise(r => done = r), expired: () => forget('Your key has expired. Make a new one and paste it here. Nothing you wrote is lost.'), leave: () => forget() };
+    for (const l of page.querySelectorAll('link[rel=stylesheet]')) { const u = l.getAttribute('href'); if (text[u] != null) { const s = document.createElement('style'); s.textContent = text[u]; document.head.append(s); } else document.head.append(document.importNode(l)); }
+    const scripts = [...page.querySelectorAll('script')]; scripts.forEach(s => s.remove());
+    el('door').remove(); Object.assign(document.body.dataset, page.body.dataset); document.body.innerHTML = page.body.innerHTML;
+    for (const s of scripts) { const n = document.createElement('script'), u = s.getAttribute('src'); n.textContent = u ? text[u] + '\n//# sourceURL=' + u : s.textContent; document.body.append(n); }
+    done();
+  }
+  const why = sessionStorage.getItem('why'); sessionStorage.removeItem('why');
+  if (me.token && me.owner) open(); else ask(why || 'Paste your GitHub key once on this device. After that, this page opens straight into your year.');
+})();
+</script></body></html>
